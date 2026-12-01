@@ -46,7 +46,7 @@ The web app requires a running Flask backend (see setup below) and is not fully 
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/YOUR-USERNAME/DietaryHealth.git
+git clone https://github.com/Bella1922/DietaryHealth.git
 cd DietaryHealth
 ```
 
