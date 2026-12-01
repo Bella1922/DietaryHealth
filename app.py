@@ -8,6 +8,9 @@ Run:
 
 Then open your frontend at http://127.0.0.1:5500 (VS Code Live Server)
 and the API will be at http://127.0.0.1:5000/api/...
+
+SECURITY NOTE: Passwords are NEVER stored in plaintext.
+bcrypt hashes them before they touch the database.
 """
 
 from flask import Flask, request, jsonify, session
@@ -803,10 +806,17 @@ def get_recommendations():
             + filtered['Protein (g)'] / 10
             - filtered['Calories'] / 200
         )
-    elif 'gain' in goal:
+    elif 'gain' in goal or 'muscle' in goal:
         filtered['_score'] = (
             filtered['Protein (g)'] / 5
             + filtered['Calories'] / 100
+        )
+    elif 'health' in goal or 'eat' in goal:
+        # "eat-healthier" — strong preference for healthy-labeled foods only
+        filtered['_score'] = (
+            filtered['Healthy'].astype(int) * 10
+            + filtered['Protein (g)'] / 10
+            - filtered['Saturated Fat (g)'] / 5
         )
     else:  # maintain
         filtered['_score'] = (
@@ -820,6 +830,12 @@ def get_recommendations():
             name_text = str(row.get('Food Name', '')).lower()
             return 5 if any(liked in name_text for liked in foods_like) else 0
         filtered['_score'] = filtered['_score'] + filtered.apply(liked_boost, axis=1)
+
+    # For eat-healthier goal, restrict pool to healthy-labeled foods only
+    if 'health' in goal or 'eat' in goal:
+        healthy_pool = filtered[filtered['Healthy'] == True]
+        if len(healthy_pool) >= 6:  # only restrict if enough healthy foods remain
+            filtered = healthy_pool
 
     filtered = filtered.sort_values('_score', ascending=False)
 
