@@ -92,7 +92,8 @@ Then open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 ## AI-Use Disclosure
 
 This project used AI tools (Claude by Anthropic) to assist with:
-- Reviewing HTML/CSS for the web app frontend
+- Claude/ChatGPT (Rachel)
+- Debugging HTML/CSS for the web app frontend
 - Suggesting code structure for the Flask backend
 
 All AI-generated output was reviewed, tested, and understood by La Face before inclusion. The data analysis, modeling decisions, and conclusions are La Face's and Thomas's work.
