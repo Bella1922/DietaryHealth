@@ -119,23 +119,40 @@
     .insight-text .insight-title { font-weight: 600; font-size: 14px; margin-bottom: 2px; }
     .insight-text p { font-size: 13px; color: var(--fg-muted); margin: 0; }
 
-    /* Recommendations */
-    .rec-slots { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    @media (max-width: 600px) { .rec-slots { grid-template-columns: 1fr; } }
-    .rec-slot-title {
-      font-size: 11px; font-weight: 700; letter-spacing: .07em;
-      text-transform: uppercase; color: var(--accent); margin-bottom: 8px;
+    /* Daily targets box */
+    .targets-box {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+      padding: 16px 18px;
+      background: #2e7d52;
+      border-radius: 10px;
     }
+    @media (max-width: 480px) { .targets-box { grid-template-columns: 1fr 1fr; } }
+    .targets-box-label {
+      font-size: 10px; font-weight: 700; letter-spacing: .07em;
+      text-transform: uppercase; color: rgba(255,255,255,0.65);
+      margin-bottom: 3px;
+    }
+    .targets-box-value {
+      font-family: 'DM Serif Display', Georgia, serif;
+      font-size: 22px; font-weight: 400; color: #fff; line-height: 1;
+    }
+    .targets-box-unit { font-size: 12px; color: rgba(255,255,255,0.7); }
+
+    /* Recommendations */
+    .rec-list { display: flex; flex-direction: column; }
     .rec-item {
       display: flex; align-items: flex-start; gap: 10px;
-      padding: 8px 0; border-bottom: 1px solid var(--border);
+      padding: 10px 0; border-bottom: 1px solid var(--border);
     }
     .rec-item:last-child { border-bottom: none; padding-bottom: 0; }
     .rec-badge {
       width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0;
       background: var(--accent-light); color: var(--accent);
       display: flex; align-items: center; justify-content: center;
-      font-size: 14px;
+      font-size: 16px;
     }
     .rec-name { font-size: 13px; font-weight: 600; line-height: 1.3; }
     .rec-meta { font-size: 12px; color: var(--fg-muted); margin-top: 2px; }
@@ -234,10 +251,26 @@
       <div id="recsLoading" style="text-align:center;padding:20px 0;color:var(--fg-muted);font-size:14px;">
         Loading recommendations…
       </div>
-      <div id="recsStats" style="display:none; margin-bottom:16px; padding:12px 14px; background:var(--accent-light); border-radius:8px; font-size:13px; color:var(--fg);">
+      <div id="recsStats" style="display:none;">
+        <div class="targets-box" id="targetsBox">
+          <div>
+            <div class="targets-box-label">Daily Calories</div>
+            <div class="targets-box-value" id="targetCalories">—</div>
+            <div class="targets-box-unit">kcal / day</div>
+          </div>
+          <div>
+            <div class="targets-box-label">BMI</div>
+            <div class="targets-box-value" id="targetBmi">—</div>
+            <div class="targets-box-unit">body mass index</div>
+          </div>
+          <div>
+            <div class="targets-box-label">Goal</div>
+            <div class="targets-box-value" id="targetGoal" style="font-size:15px; padding-top:4px;">—</div>
+          </div>
+        </div>
       </div>
       <div id="recsContent" style="display:none;">
-        <div class="rec-slots" id="recSlots"></div>
+        <div class="rec-list" id="recSlots"></div>
       </div>
       <div id="recsError" style="display:none;text-align:center;padding:20px 0;color:var(--fg-muted);font-size:14px;"></div>
     </div>
@@ -308,10 +341,13 @@
       return;
     }
 
-    let totalCals = 0;
+    let totalCals = 0, totalProtein = 0, totalCarbs = 0, totalFat = 0;
     mealList.innerHTML = '';
     meals.forEach(m => {
-      totalCals += (m.kcal || 0);
+      totalCals    += (m.kcal     || 0);
+      totalProtein += (m.proteinG || 0);
+      totalCarbs   += (m.carbsG   || 0);
+      totalFat     += (m.fatG     || 0);
       const row = document.createElement('div');
       row.className = 'meal-row';
       const lbl = typeLabel[(m.mealSlot || '').toLowerCase()] || '?';
@@ -337,6 +373,30 @@
       remaining > 0 ? remaining.toLocaleString() + ' remaining' : 'Goal reached! 🎉';
     const pct = Math.min(100, Math.round(totalCals / goal * 100));
     document.getElementById('calBar').style.width = pct + '%';
+
+    // Update macros
+    const totalMacroG = totalProtein + totalCarbs + totalFat;
+    if (totalMacroG > 0) {
+      document.getElementById('macroEmpty').style.display = 'none';
+      document.getElementById('macroRow').style.display = 'flex';
+
+      const pctP = Math.round(totalProtein / totalMacroG * 100);
+      const pctC = Math.round(totalCarbs   / totalMacroG * 100);
+      const pctF = Math.round(totalFat     / totalMacroG * 100);
+
+      function setRing(id, gramsId, pct, grams, color) {
+        document.getElementById(id).style.background =
+          `conic-gradient(${color} 0% ${pct}%, var(--border) ${pct}%)`;
+        document.getElementById(id).textContent = pct + '%';
+        document.getElementById(gramsId).textContent = grams.toFixed(1) + ' g';
+      }
+      setRing('ringProtein', 'gramsProtein', pctP, totalProtein, '#5aaa82');
+      setRing('ringCarbs',   'gramsCarbs',   pctC, totalCarbs,   '#d4882a');
+      setRing('ringFat',     'gramsFat',     pctF, totalFat,     '#5a8ecc');
+    } else {
+      document.getElementById('macroEmpty').style.display = 'block';
+      document.getElementById('macroRow').style.display = 'none';
+    }
   }
 
   // ── Load all dashboard data from API ───────────────────────────
@@ -392,42 +452,40 @@
 
       const data = await res.json();
 
-      // Stats strip
-      const goalText = data.goal
-        ? data.goal.charAt(0).toUpperCase() + data.goal.slice(1)
-        : 'Maintain weight';
+      // Daily targets box
+      const rawGoal = data.goal && data.goal.trim() ? data.goal : 'maintain';
+      const goalMap = {
+        'lose-weight': 'Lose weight', 'gain-muscle': 'Gain muscle',
+        'eat-healthier': 'Eat healthier', 'maintain': 'Maintain weight',
+        'manage-condition': 'Manage condition', 'other': 'General health'
+      };
+      const goalText = goalMap[rawGoal] || rawGoal.charAt(0).toUpperCase() + rawGoal.slice(1);
       document.getElementById('recsStats').style.display = 'block';
-      document.getElementById('recsStats').innerHTML =
-        `<strong>Your daily target: ${data.dailyCalories.toLocaleString()} kcal</strong>
-         &nbsp;·&nbsp; BMI: ${data.bmi}
-         &nbsp;·&nbsp; Goal: ${goalText}`;
+      document.getElementById('targetCalories').textContent = data.dailyCalories.toLocaleString();
+      document.getElementById('targetBmi').textContent = data.bmi;
+      document.getElementById('targetGoal').textContent = goalText;
 
-      // Build slot cards
+      // Flat list — collect all items from all slots
       const slots = document.getElementById('recSlots');
       slots.innerHTML = '';
+      const allItems = [];
       ['breakfast', 'lunch', 'dinner', 'snack'].forEach(slot => {
-        const items = data.recommendations[slot] || [];
-        if (!items.length) return;
+        (data.recommendations[slot] || []).forEach(item => allItems.push(item));
+      });
 
-        const section = document.createElement('div');
-        section.innerHTML = `<div class="rec-slot-title">${SLOT_EMOJI[slot]} ${SLOT_LABEL[slot]}</div>`;
-
-        items.forEach(item => {
-          const div = document.createElement('div');
-          div.className = 'rec-item';
-          div.innerHTML = `
-            <div class="rec-badge">${SLOT_EMOJI[slot]}</div>
-            <div>
-              <div class="rec-name">
-                ${item.name}
-                ${item.healthy ? '<span class="rec-healthy">✓ healthy</span>' : ''}
-              </div>
-              <div class="rec-meta">${item.subcategory} · ${item.calories} kcal · ${item.protein}g protein · ${item.servingSize}</div>
-            </div>`;
-          section.appendChild(div);
-        });
-
-        slots.appendChild(section);
+      allItems.slice(0, 6).forEach(item => {
+        const div = document.createElement('div');
+        div.className = 'rec-item';
+        div.innerHTML = `
+          <div class="rec-badge">🥗</div>
+          <div>
+            <div class="rec-name">
+              ${item.name}
+              ${item.healthy ? '<span class="rec-healthy">✓ healthy</span>' : ''}
+            </div>
+            <div class="rec-meta">${item.subcategory} · ${item.calories} kcal · ${item.protein}g protein · ${item.servingSize}</div>
+          </div>`;
+        slots.appendChild(div);
       });
 
       document.getElementById('recsLoading').style.display = 'none';

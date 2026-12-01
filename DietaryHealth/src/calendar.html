@@ -225,10 +225,15 @@
               <option selected>Snack</option>
             </select>
           </div>
-          <div class="add-meal-row">
-            <input type="text" id="mealInput" placeholder="What did you eat?">
+          <div class="add-meal-row" style="position:relative;">
+            <input type="text" id="mealInput" placeholder="What did you eat?" autocomplete="off">
+            <div id="foodSuggestions" style="display:none; position:absolute; top:100%; left:0; right:0; z-index:50;
+              background:var(--surface); border:1px solid var(--border); border-radius:8px;
+              box-shadow:0 4px 12px rgba(0,0,0,.12); overflow:hidden;"></div>
             <input type="number" id="mealKcal" placeholder="Calories" min="0" max="9999" style="width:110px;flex-shrink:0;">
             <button class="btn btn-primary" onclick="addMeal()">Add</button>
+          </div>
+          <div id="macroPreview" style="display:none; font-size:12px; color:var(--fg-muted); margin-top:4px; padding:0 2px;">
           </div>
           <div id="hintsSection" style="display:none">
             <div class="hints-label">Based on your history</div>
@@ -591,6 +596,77 @@ function estimateKcal(name) {
   return matched > 0 ? total : Math.floor(Math.random() * 200 + 150);
 }
 
+// ── Food autocomplete ────────────────────────────────────────────────────
+let _selectedMacros = null; // holds macros from a suggestion pick
+let _searchTimer = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  const inp = document.getElementById('mealInput');
+  if (!inp) return;
+
+  inp.addEventListener('input', () => {
+    _selectedMacros = null; // clear if user edits manually
+    clearPreview();
+    clearTimeout(_searchTimer);
+    const q = inp.value.trim();
+    if (q.length < 2) { hideSuggestions(); return; }
+    _searchTimer = setTimeout(() => searchFoods(q), 300);
+  });
+
+  inp.addEventListener('blur', () => {
+    setTimeout(hideSuggestions, 200); // delay so click on suggestion fires first
+  });
+});
+
+async function searchFoods(q) {
+  try {
+    const res = await fetch(`${API}/api/food/search?q=${encodeURIComponent(q)}`, { credentials: 'include' });
+    if (!res.ok) return;
+    const results = await res.json();
+    showSuggestions(results);
+  } catch(e) { hideSuggestions(); }
+}
+
+function showSuggestions(items) {
+  const box = document.getElementById('foodSuggestions');
+  if (!items.length) { hideSuggestions(); return; }
+  box.innerHTML = '';
+  items.forEach(item => {
+    const row = document.createElement('div');
+    row.style.cssText = 'padding:9px 12px; cursor:pointer; font-size:13px; border-bottom:1px solid var(--border);';
+    row.innerHTML = `<strong>${item.name}</strong>
+      <span style="color:var(--fg-muted); margin-left:8px;">${item.calories} kcal · ${item.serving}</span>`;
+    row.addEventListener('mousedown', () => pickSuggestion(item));
+    box.appendChild(row);
+  });
+  box.style.display = 'block';
+}
+
+function hideSuggestions() {
+  const box = document.getElementById('foodSuggestions');
+  if (box) box.style.display = 'none';
+}
+
+function pickSuggestion(item) {
+  document.getElementById('mealInput').value = item.name;
+  document.getElementById('mealKcal').value  = item.calories;
+  _selectedMacros = { proteinG: item.proteinG, carbsG: item.carbsG, fatG: item.fatG };
+  hideSuggestions();
+  showPreview(item);
+}
+
+function showPreview(item) {
+  const el = document.getElementById('macroPreview');
+  if (!el) return;
+  el.style.display = 'block';
+  el.textContent = `Protein ${item.proteinG.toFixed(1)}g · Carbs ${item.carbsG.toFixed(1)}g · Fat ${item.fatG.toFixed(1)}g · ${item.serving}`;
+}
+
+function clearPreview() {
+  const el = document.getElementById('macroPreview');
+  if (el) { el.style.display = 'none'; el.textContent = ''; }
+}
+
 async function addMeal() {
   const input    = document.getElementById('mealInput');
   const kcalInp  = document.getElementById('mealKcal');
@@ -600,6 +676,7 @@ async function addMeal() {
 
   const key  = isoDate(selectedDate);
   const kcal = kcalInp.value !== '' ? (parseInt(kcalInp.value, 10) || 0) : 0;
+  const macros = _selectedMacros || {};
   const now  = new Date();
   const loggedAt = now.toISOString().substring(0, 19).replace('T', ' ');
 
@@ -607,8 +684,10 @@ async function addMeal() {
   const tempId = -(Date.now());
   if (!mealCache[key]) mealCache[key] = [];
   mealCache[key].push({ logId: tempId, slot, name, kcal, loggedAt });
-  input.value   = '';
-  kcalInp.value = '';
+  input.value     = '';
+  kcalInp.value   = '';
+  _selectedMacros = null;
+  clearPreview();
   renderDayPanel();
   renderCalendar();
 
@@ -617,7 +696,12 @@ async function addMeal() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       credentials: 'include',
-      body: JSON.stringify({ logDate: key, mealSlot: slot, foodName: name, kcal }),
+      body: JSON.stringify({
+        logDate: key, mealSlot: slot, foodName: name, kcal,
+        proteinG: macros.proteinG ?? null,
+        carbsG:   macros.carbsG   ?? null,
+        fatG:     macros.fatG     ?? null,
+      }),
     });
     if (res.ok) {
       const data = await res.json();

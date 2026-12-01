@@ -8,9 +8,6 @@ Run:
 
 Then open your frontend at http://127.0.0.1:5500 (VS Code Live Server)
 and the API will be at http://127.0.0.1:5000/api/...
-
-SECURITY NOTE: Passwords are NEVER stored in plaintext.
-bcrypt hashes them before they touch the database.
 """
 
 from flask import Flask, request, jsonify, session
@@ -570,7 +567,8 @@ def dashboard_today():
 
     # Today's meals
     meal_rows = conn.execute(
-        """SELECT log_id, meal_slot, food_name, kcal, logged_at
+        """SELECT log_id, meal_slot, food_name, kcal,
+                  protein_g, carbs_g, fat_g, logged_at
            FROM meal_logs WHERE user_id = ? AND log_date = ?
            ORDER BY logged_at""",
         (user_id, today)
@@ -585,10 +583,13 @@ def dashboard_today():
     conn.close()
 
     meals = [{
-        'logId': r['log_id'],
+        'logId':    r['log_id'],
         'mealSlot': r['meal_slot'],
         'foodName': r['food_name'],
-        'kcal': r['kcal'],
+        'kcal':     r['kcal'],
+        'proteinG': r['protein_g'],
+        'carbsG':   r['carbs_g'],
+        'fatG':     r['fat_g'],
         'loggedAt': r['logged_at'],
     } for r in meal_rows]
 
@@ -604,7 +605,43 @@ def dashboard_today():
 
 
 # ─────────────────────────────────────────────
-#  6. FOOD RECOMMENDATIONS
+#  6. FOOD SEARCH (macro lookup for calendar logging)
+# ─────────────────────────────────────────────
+
+@app.route('/api/food/search', methods=['GET'])
+@login_required
+def food_search():
+    """
+    Look up a food name in the CSV and return its nutritional info.
+    Query param: ?q=chicken breast
+    Returns the top 5 closest matches (case-insensitive substring).
+    """
+    query = (request.args.get('q') or '').strip().lower()
+    if not query or len(query) < 2:
+        return jsonify([]), 200
+
+    df = get_food_df()
+    if df is None:
+        return jsonify([]), 200
+
+    mask = df['Food Name'].str.lower().str.contains(query, na=False)
+    matches = df[mask].head(5)
+
+    results = [{
+        'name':      row['Food Name'],
+        'category':  row['Category'],
+        'calories':  int(row['Calories']),
+        'proteinG':  float(row['Protein (g)']),
+        'carbsG':    float(row['Total Carbs (g)']),
+        'fatG':      float(row['Total Fat (g)']),
+        'serving':   row['Serving Size'],
+    } for _, row in matches.iterrows()]
+
+    return jsonify(results), 200
+
+
+# ─────────────────────────────────────────────
+#  7. FOOD RECOMMENDATIONS
 # ─────────────────────────────────────────────
 
 @app.route('/api/recommendations', methods=['GET'])
