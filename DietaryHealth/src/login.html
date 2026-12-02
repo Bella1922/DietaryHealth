@@ -108,7 +108,7 @@
     btn.textContent = isHidden ? 'Hide' : 'Show';
   }
 
-  function handleLogin() {
+  async function handleLogin() {
     const username = document.getElementById('username').value.trim();
     const password = document.getElementById('password').value;
     let valid = true;
@@ -127,35 +127,43 @@
     }
     if (!valid) return;
 
-    // TODO: replace with real API call to backend
-    // fetch('/api/login', { method:'POST', body: JSON.stringify({username, password}) })
-    //   .then(r => r.json()).then(data => { localStorage.setItem('dh_user', JSON.stringify(data.user)); ... })
-
-    // For now: look up the user from localStorage (saved at registration)
-    let foundUser = null;
-    try {
-      const allUsers = JSON.parse(localStorage.getItem('dh_users') || '[]');
-      foundUser = allUsers.find(u => u.username === username && u.password === password);
-    } catch(e) {}
-
-    if (!foundUser) {
-      const err = document.getElementById('loginError');
-      err.textContent = 'Username or password is incorrect.';
-      err.style.display = 'block';
-      return;
-    }
-
-    // Save the active session user (without password)
-    const sessionUser = { username: foundUser.username, firstName: foundUser.firstName,
-                          lastName: foundUser.lastName, email: foundUser.email };
-    try { localStorage.setItem('dh_user', JSON.stringify(sessionUser)); } catch(e) {}
-
     const btn = document.querySelector('.btn-primary');
     btn.textContent = 'Logging in…';
     btn.disabled = true;
-    setTimeout(() => {
+
+    try {
+      const res = await fetch('http://127.0.0.1:5000/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ username, password }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        const err = document.getElementById('loginError');
+        err.textContent = data.error || 'Username or password is incorrect.';
+        err.style.display = 'block';
+        btn.textContent = 'Log in';
+        btn.disabled = false;
+        return;
+      }
+
+      // Save session user to localStorage so nav.js and other pages can read it
+      try {
+        localStorage.setItem('dh_user', JSON.stringify(data.user));
+      } catch(e) {}
+
       window.location.href = 'dashboard.html';
-    }, 600);
+
+    } catch(e) {
+      const err = document.getElementById('loginError');
+      err.textContent = 'Could not connect to server. Make sure app.py is running.';
+      err.style.display = 'block';
+      btn.textContent = 'Log in';
+      btn.disabled = false;
+    }
   }
 
   // Allow Enter key to submit
