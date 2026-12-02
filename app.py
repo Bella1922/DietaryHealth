@@ -8,9 +8,6 @@ Run:
 
 Then open your frontend at http://127.0.0.1:5500 (VS Code Live Server)
 and the API will be at http://127.0.0.1:5000/api/...
-
-SECURITY NOTE: Passwords are NEVER stored in plaintext.
-bcrypt hashes them before they touch the database.
 """
 
 from flask import Flask, request, jsonify, session
@@ -252,12 +249,12 @@ def login():
                           user['password_hash'].encode('utf-8')):
         return jsonify({'error': 'Invalid username or password'}), 401
 
-    session['user_id'] = user['user_id']
+    session['user_id'] = user['id']
     session['username'] = user['username']
 
     return jsonify({
         'user': {
-            'userId': user['user_id'],
+            'userId': user['id'],
             'username': user['username'],
             'firstName': user['first_name'],
             'lastName': user['last_name'],

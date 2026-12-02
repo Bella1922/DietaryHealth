@@ -17,9 +17,13 @@ The analysis notebook walks through the full data science pipeline: data cleanin
 ## Dataset
 
 **File:** `Food_from_Walmart_with_healthy_474.csv` — included in this repository (474 grocery products)
-**Original source:** [USDA FoodData Central](https://fdc.nal.usda.gov/download-datasets.html)
 
-The dataset is already in the repo — no separate download needed. It contains 474 Walmart grocery items with nutritional attributes including calories, protein, fat, carbohydrates, fiber, sugar, and sodium, with a `Healthy` label derived from USDA guidelines.
+The dataset is already in the repo — no separate download needed. It contains 474 Walmart grocery items with nutritional attributes including calories, protein, fat, carbohydrates, fiber, sugar, and sodium, with a `Healthy` label derived from WHO nutritional guidelines.
+
+**How the dataset was created:**
+1. Referenced the [USDA FoodData Central](https://fdc.nal.usda.gov/) to establish nutritional structure and the [World Health Organization (WHO)](https://www.who.int/news-room/fact-sheets/detail/healthy-diet) for food reference standards used to determine the `Healthy` label.
+2. Started with ChatGPT to generate an initial list of 100 Walmart grocery items, then expanded it using Claude to reach 474 items — carefully checking for duplicates throughout.
+3. After reviewing the category distribution, identified an underrepresentation of meat products. Prompted Claude to generate an additional set of meat items to balance categories across the full dataset.
 
 ---
 
@@ -27,7 +31,7 @@ The dataset is already in the repo — no separate download needed. It contains 
 
 **[Launch DietaryHealth →](https://Bella1922.github.io/DietaryHealth/)**
 
-The web app requires a running Flask backend (see setup below) and is not fully functional as a static demo — the GitHub Pages link shows the landing page and UI only.
+The web app requires a running Flask backend (see setup below) and is not fully functional as a static demo, the GitHub Pages link shows the landing page and UI only.
 
 ---
 
@@ -56,7 +60,7 @@ pip install flask flask-cors pandas scikit-learn matplotlib seaborn jupyter
 ```
 
 ### 3. Confirm the dataset is present
-`Food_from_Walmart_with_healthy_474.csv` is included in the repo — no download needed.
+`Food_from_Walmart_with_healthy_474.csv` is included in the repo so no download needed.
 
 ### 4. Run the Jupyter Notebook
 ```bash
@@ -85,18 +89,21 @@ Then open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 - Frontend development (dashboard, recommendations UI)
 
 **Rachel Thomas**
-- 
+- Data gathering and dataset curation
+- Data enriching and filtering (nutritional attributes, healthy labels)
+- Data exploration and visualizations (bar charts and pie charts)
+- Backend development (recommendation algorithm)
 
 ---
 
 ## AI-Use Disclosure
 
-This project used AI tools (Claude by Anthropic) to assist with:
-- Claude/ChatGPT (Rachel)
-- Debugging HTML/CSS for the web app frontend
+This project used AI tools (Claude by Anthropic and ChatGPT by OpenAI) to assist with:
+- Dataset creation: generating an initial list of 100 Walmart grocery items (ChatGPT), then expanding and balancing the dataset to 474 items with duplicate checking (Claude)
+- Debugging HTML/Python for the web app
 - Suggesting code structure for the Flask backend
 
-All AI-generated output was reviewed, tested, and understood by La Face before inclusion. The data analysis, modeling decisions, and conclusions are La Face's and Thomas's work.
+All AI-generated output was reviewed, tested, and understood by both team members before inclusion. The data analysis, modeling decisions, and conclusions are our own work.
 
 ---
 
